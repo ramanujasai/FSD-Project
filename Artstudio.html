@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Generative Art Studio</title>
+<script src="https://cdn.tailwindcss.com"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#0a0a15;color:#e2e8f0;margin:0;overflow-x:hidden}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:#7c3aed;border-radius:3px}
+
+/* ── Layout ── */
+.header{background:linear-gradient(135deg,#1e1b4b,#312e81);border-bottom:1px solid #4c1d95;height:58px}
+.sidebar{width:268px;flex-shrink:0;background:linear-gradient(180deg,#111120,#181830);border-right:1px solid rgba(124,58,237,.2);overflow-y:auto;max-height:calc(100vh - 58px)}
+.canvas-zone{flex:1;background:#06060f;display:flex;align-items:center;justify-content:center;padding:20px}
+.sec{border-bottom:1px solid rgba(124,58,237,.1);padding:12px 14px}
+.stitle{font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#7c3aed;margin-bottom:10px}
+
+/* ── Artboard ── */
+#artboard{position:relative;border-radius:12px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(124,58,237,.3),0 20px 60px rgba(0,0,0,.8),0 0 80px rgba(124,58,237,.06);}
+
+/* ── Art shapes ── */
+.art-shape{position:absolute;cursor:grab;pointer-events:auto}
+.art-shape:hover{outline:1px solid rgba(255,255,255,.3);z-index:30}
+.art-shape.dragging{cursor:grabbing;z-index:60;outline:2px solid rgba(124,58,237,.8)}
+
+/* ── CSS Animations (preserved for CSS mode) ── */
+@keyframes aSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes aPulse{0%,100%{opacity:.5;transform:scale(.88)}50%{opacity:1;transform:scale(1.12)}}
+@keyframes aDrift{0%,100%{transform:translate(0,0) rotate(0deg)}25%{transform:translate(8px,-8px) rotate(90deg)}75%{transform:translate(-8px,-8px) rotate(270deg)}}
+@keyframes aWave{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+@keyframes aBounce{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-18px) scale(1.1)}}
+
+.anim-spin  {animation:aSpin  var(--d,3s) linear infinite}
+.anim-pulse {animation:aPulse var(--d,2s) ease-in-out infinite}
+.anim-drift {animation:aDrift var(--d,4s) ease-in-out infinite}
+.anim-wave  {animation:aWave  var(--d,3s) ease-in-out infinite}
+.anim-bounce{animation:aBounce var(--d,2.5s) ease-in-out infinite}
+
+
+
+/* Physics mode: override CSS animations, use JS transform only */
+.physics-mode .art-shape{animation:none !important;transition:none !important}
+
+/* ── Sliders ── */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:#252545;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#7c3aed;cursor:pointer;box-shadow:0 0 6px rgba(124,58,237,.6)}
+.srow{display:flex;justify-content:space-between;margin-bottom:5px;font-size:11px}
+.slabel{color:#94a3b8}.sval{font-weight:600;color:#a78bfa}
+
+/* ── Shape type buttons ── */
+.sbtn{flex:1;border:2px solid transparent;border-radius:8px;padding:7px 3px;cursor:pointer;font-size:11px;font-weight:600;color:#94a3b8;background:rgba(255,255,255,.04);transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:2px}
+.sbtn:hover{background:rgba(124,58,237,.18);border-color:rgba(124,58,237,.4)}
+.sbtn.active{background:rgba(124,58,237,.28);border-color:#7c3aed;color:#c4b5fd}
+
+/* ── Buttons ── */
+.btn{border-radius:8px;font-weight:600;font-size:13px;padding:9px 14px;cursor:pointer;transition:all .2s;width:100%;border:none}
+.btn-p{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff}
+.btn-p:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 4px 14px rgba(124,58,237,.5)}
+.btn-s{background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.35);color:#a78bfa}
+.btn-s:hover{background:rgba(124,58,237,.22);transform:translateY(-1px)}
+.btn-d{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#f87171}
+.btn-d:hover{background:rgba(239,68,68,.22)}
+.btn-freeze{background:rgba(234,179,8,.1);border:1px solid rgba(234,179,8,.35);color:#fde047}
+.btn-freeze:hover{background:rgba(234,179,8,.22);transform:translateY(-1px)}
+.btn-freeze.frozen{background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.4);color:#86efac}
+
+/* ── Toggle ── */
+.tog{position:relative;display:inline-block;width:40px;height:22px}
+.tog input{opacity:0;width:0;height:0}
+.tsl{position:absolute;cursor:pointer;inset:0;background:#252545;border-radius:22px;transition:.3s}
+.tsl:before{content:'';position:absolute;height:16px;width:16px;left:3px;bottom:3px;background:#64748b;border-radius:50%;transition:.3s}
+input:checked+.tsl{background:#7c3aed}
+input:checked+.tsl:before{transform:translateX(18px);background:#fff}
+
+/* ── Anim preset chips ── */
+.achip{padding:4px 9px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid rgba(124,58,237,.25);background:rgba(124,58,237,.08);color:#94a3b8;transition:all .2s;white-space:nowrap}
+.achip.active{background:rgba(124,58,237,.3);border-color:#7c3aed;color:#e9d5ff}
+
+/* ── Animation Mode selector ── */
+.mode-pill{display:flex;background:rgba(255,255,255,.05);border:1px solid rgba(124,58,237,.25);border-radius:8px;overflow:hidden}
+.mode-pill button{flex:1;border:none;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;transition:all .2s;color:#94a3b8;background:transparent}
+.mode-pill button.active{background:rgba(124,58,237,.4);color:#e9d5ff}
+
+/* ── Physics status badge ── */
+#physBadge{display:none;align-items:center;gap:5px;background:rgba(0,255,204,.07);border:1px solid rgba(0,255,204,.25);border-radius:8px;padding:3px 10px;font-size:11px;font-weight:600;color:#5eead4}
+#physBadge.show{display:flex}
+#physBadge .dot{width:7px;height:7px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 6px #2dd4bf;animation:aSpin .0s linear;animation:physPulse 1.2s ease-in-out infinite}
+#physBadge.frozen .dot{background:#fde047;box-shadow:0 0 6px #fde047;animation:none}
+@keyframes physPulse{0%,100%{opacity:.5;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+
+/* ── BG swatches ── */
+.bsw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:all .2s;flex-shrink:0}
+.bsw:hover{transform:scale(1.2)}
+.bsw.active{border-color:#fff;box-shadow:0 0 7px rgba(255,255,255,.4)}
+
+/* ── Palette preview ── */
+.pchip{height:28px;cursor:pointer;transition:all .2s;flex:1;border:2px solid transparent;border-radius:4px}
+.pchip:hover{transform:scaleY(1.15);border-color:rgba(255,255,255,.3)}
+
+/* ── Custom color inputs ── */
+.cc{width:32px;height:32px;border-radius:7px;border:2px solid rgba(124,58,237,.3);cursor:pointer;background:transparent}
+
+/* ── Stickers on canvas ── */
+.sticker{position:absolute;font-size:30px;cursor:grab;user-select:none;line-height:1;z-index:50}
+.sticker:hover{filter:drop-shadow(0 0 8px rgba(255,255,255,.5));z-index:55}
+.sticker.dragging{cursor:grabbing;z-index:80}
+.st-rm{display:none;position:absolute;top:-8px;right:-8px;width:17px;height:17px;background:#ef4444;border-radius:50%;font-size:10px;line-height:17px;text-align:center;color:#fff;cursor:pointer;z-index:81;font-style:normal}
+.sticker:hover .st-rm{display:block}
+
+/* ── Snap guides ── */
+.snap-v{position:absolute;top:0;bottom:0;width:1px;pointer-events:none;z-index:100;opacity:0;transition:opacity .1s;background:linear-gradient(to bottom,transparent,rgba(124,58,237,.85),transparent)}
+.snap-h{position:absolute;left:0;right:0;height:1px;pointer-events:none;z-index:100;opacity:0;transition:opacity .1s;background:linear-gradient(to right,transparent,rgba(124,58,237,.85),transparent)}
+.snap-v.on,.snap-h.on{opacity:1}
+
+/* ── Floating sticker panel ── */
+#stickerPanel{position:fixed;z-index:200;background:linear-gradient(135deg,#1a1a2e,#15152a);border:1px solid rgba(124,58,237,.4);border-radius:13px;box-shadow:0 12px 40px rgba(0,0,0,.6);width:240px;user-select:none;display:none}
+.sp-hdr{background:linear-gradient(90deg,rgba(124,58,237,.4),rgba(168,85,247,.3));border-radius:12px 12px 0 0;padding:8px 12px;cursor:grab;display:flex;align-items:center;justify-content:space-between}
+.spick{font-size:20px;border:1px solid rgba(124,58,237,.2);border-radius:7px;padding:4px;cursor:pointer;background:rgba(124,58,237,.07);transition:all .2s;text-align:center;line-height:1.2}
+.spick:hover{background:rgba(124,58,237,.3);border-color:#7c3aed;transform:scale(1.15)}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:20px;right:20px;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:500;box-shadow:0 6px 20px rgba(124,58,237,.5);transform:translateY(70px);opacity:0;transition:all .3s;z-index:9999;pointer-events:none}
+#toast.show{transform:translateY(0);opacity:1}
+#loading{display:none;position:fixed;inset:0;background:rgba(10,10,21,.87);z-index:9998;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+#loading.show{display:flex}
+.spin{width:44px;height:44px;border:4px solid rgba(124,58,237,.2);border-top-color:#7c3aed;border-radius:50%;animation:aSpin .7s linear infinite}
+</style>
+</head>
+<body>
+
+<!-- ════ HEADER ════ -->
+<header class="header px-5 flex items-center justify-between sticky top-0 z-40">
+  <div class="flex items-center gap-3">
+    <div class="w-9 h-9 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+         style="background:linear-gradient(135deg,#7c3aed,#a855f7)">🎨</div>
+    <div>
+      <h1 class="text-sm font-bold text-white tracking-tight leading-none">Generative Art Studio</h1>
+      <p class="text-xs text-purple-300">Procedural · Interactive · Physics</p>
+    </div>
+  </div>
+  <div class="flex items-center gap-3">
+    <!-- Physics status badge -->
+    <div id="physBadge"><div class="dot"></div><span id="physBadgeText">Physics Active</span></div>
+
+    <button id="stickerToggleBtn"
+      class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-purple-700/40 bg-purple-900/20 text-purple-300 hover:bg-purple-900/40 transition-all">
+      😊 Stickers
+    </button>
+
+    <!-- Animation Mode pill -->
+    <div class="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-1.5 border border-purple-900/30">
+      <span class="text-xs text-purple-300 font-medium">Mode</span>
+      <div class="mode-pill" id="modePill">
+        <button id="modeCSSBtn" class="active" title="CSS keyframe animations">CSS</button>
+        <button id="modePhysBtn" title="Physics anti-gravity simulation">⚛ Physics</button>
+      </div>
+    </div>
+
+    <!-- Legacy animate toggle (CSS mode only) -->
+    <div id="animToggleWrap" class="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-1.5 border border-purple-900/30">
+      <span class="text-xs text-purple-300 font-medium">Animate</span>
+      <label class="tog"><input type="checkbox" id="animToggle"/><span class="tsl"></span></label>
+    </div>
+
+
+  </div>
+</header>
+
+<!-- ════ LAYOUT ════ -->
+<div class="flex" style="height:calc(100vh - 58px)">
+
+<!-- ════ SIDEBAR ════ -->
+<aside class="sidebar">
+
+  <!-- Shape Type -->
+  <div class="sec">
+    <div class="stitle">Shape Type</div>
+    <div class="flex gap-1.5">
+      <button class="sbtn active" data-shape="circle">⭕<span>Circle</span></button>
+      <button class="sbtn" data-shape="square">⬛<span>Square</span></button>
+      <button class="sbtn" data-shape="triangle">🔺<span>Triangle</span></button>
+      <button class="sbtn" data-shape="star">⭐<span>Star</span></button>
+    </div>
+  </div>
+
+  <!-- Parameters -->
+  <div class="sec">
+    <div class="stitle">Parameters</div>
+    <div id="sliders"></div>
+  </div>
+
+  <!-- Layout Pattern -->
+  <div class="sec">
+    <div class="stitle">Layout Pattern</div>
+    <div class="grid grid-cols-4 gap-1" id="patBtns"></div>
+  </div>
+
+  <!-- Animation Preset (CSS mode) -->
+  <div class="sec" id="animSec">
+    <div class="stitle">Animation Preset</div>
+    <div class="flex flex-wrap gap-1.5" id="animPresets"></div>
+  </div>
+
+  <!-- Physics Controls (Physics mode) -->
+  <div class="sec" id="physicsSec" style="display:none">
+    <div class="stitle">⚛ Physics Controls</div>
+    <div id="physicsSliders"></div>
+    <button class="btn btn-freeze mt-2" id="freezeBtn">❄️ Freeze Physics</button>
+  </div>
+
+  <!-- Background -->
+  <div class="sec">
+    <div class="stitle">Background</div>
+    <div class="flex flex-wrap gap-2" id="bgSwatches"></div>
+  </div>
+
+  <!-- Color Palette -->
+  <div class="sec">
+    <div class="stitle">Color Palette</div>
+    <div class="grid grid-cols-3 gap-1 mb-2" id="presetPals"></div>
+    <div class="flex gap-1 mb-2" id="palPreview" style="height:26px"></div>
+    <div class="flex gap-1.5" id="customColors"></div>
+  </div>
+
+  <!-- Actions -->
+  <div class="sec">
+    <div class="stitle">Actions</div>
+    <div class="flex flex-col gap-2">
+      <button class="btn btn-p" id="genBtn">✨ Generate Art</button>
+      <button class="btn btn-s" id="rndBtn">🎲 Randomize</button>
+      <button class="btn btn-d" id="clrBtn">🗑 Clear Canvas</button>
+    </div>
+  </div>
+
+</aside>
+
+<!-- ════ CANVAS ════ -->
+<main class="canvas-zone">
+  <div id="artboard" style="width:700px;height:500px;background:#06060f">
+    <!-- snap guides -->
+    <div class="snap-v" id="sg-l"></div>
+    <div class="snap-v" id="sg-c"></div>
+    <div class="snap-v" id="sg-r"></div>
+    <div class="snap-h" id="sg-t"></div>
+    <div class="snap-h" id="sg-m"></div>
+    <div class="snap-h" id="sg-b"></div>
+  </div>
+</main>
+
+</div>
+
+<!-- Floating Sticker Panel -->
+<div id="stickerPanel">
+  <div class="sp-hdr" id="spHdr">
+    <span class="text-xs font-bold text-purple-200 tracking-wider">😊 STICKER PANEL</span>
+    <button id="spClose" class="text-purple-400 hover:text-white text-lg leading-none">✕</button>
+  </div>
+  <div class="grid grid-cols-6 gap-1.5 p-2.5" id="spGrid"></div>
+  <div class="px-2.5 pb-2.5">
+    <input id="spSearch" type="text" placeholder="Search…"
+      class="w-full text-xs rounded-lg px-3 py-1.5 outline-none border border-purple-800/30"
+      style="background:#0f0f1e;color:#c4b5fd"/>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+const S = {
+  shape:'circle', count:40, size:60, variance:60,
+  rotation:45, opacity:80,
+  colors:['#7c3aed','#ec4899','#f97316','#06b6d4','#fbbf24'],
+  bg:'#06060f', pattern:'random', animate:false, animPreset:'spin',
+  // Physics state
+  animMode:'css',       // 'css' | 'physics'
+  gravity: 0.04,        // upward pull (anti-gravity) per frame
+  interaction: 0.8,     // repulsion strength multiplier
+  physicsFrozen: false
+};
+
+const STICKERS = [
+  '⭐','🌟','💫','✨','🔥','❄️','🌈','🎭','🦋','🌺',
+  '🍄','🌙','☀️','🎯','💎','🎪','🦄','🌊','🍀','🎲',
+  '🚀','🐉','🌸','🎵','💜','🖤','⚡','🌿','🎨','🦠',
+  '🌀','🔮','👾','🎠','🃏','🎻','🌴','🪐','🦊','🐋'
+];
+const PALETTES = {
+  Sunset: ['#7c3aed','#ec4899','#f97316','#fbbf24','#ef4444'],
+  Ocean:  ['#06b6d4','#3b82f6','#6366f1','#8b5cf6','#0ea5e9'],
+  Forest: ['#22c55e','#84cc16','#14b8a6','#10b981','#4ade80'],
+  Fire:   ['#fbbf24','#f97316','#ef4444','#dc2626','#f59e0b'],
+  Neon:   ['#00ffcc','#ff00aa','#ffff00','#00aaff','#ff6600'],
+  Candy:  ['#e879f9','#a855f7','#6366f1','#ec4899','#f0abfc'],
+};
+const BG_LIST = ['#06060f','#0f2027','#1a0a2e','#0a1628','#111827','#1c0a0a','#0a1a0a','#ffffff'];
+const ANIM_PRESETS = [
+  {k:'spin',l:'🔄 Spin'},{k:'pulse',l:'💓 Pulse'},
+  {k:'drift',l:'🌊 Drift'},{k:'wave',l:'〰 Wave'},{k:'bounce',l:'🏀 Bounce'}
+];
+const PATTERNS = [
+  {k:'random',l:'🎲 Rand'},{k:'grid',l:'⬛ Grid'},
+  {k:'spiral',l:'🌀 Spiral'},{k:'radial',l:'☀️ Radial'}
+];
+const SLIDER_CFG = [
+  {id:'sl-cnt',   sk:'count',    label:'Shapes',       min:4,  max:120,step:1, sfx:''},
+  {id:'sl-size',  sk:'size',     label:'Size (px)',    min:8,  max:150,step:2, sfx:'px'},
+  {id:'sl-var',   sk:'variance', label:'Size Variance',min:0,  max:100,step:5, sfx:'%'},
+  {id:'sl-rot',   sk:'rotation', label:'Rotation',     min:0,  max:180,step:5, sfx:'°'},
+  {id:'sl-opa',   sk:'opacity',  label:'Opacity',      min:10, max:100,step:5, sfx:'%'},
+];
+const PHYSICS_SLIDER_CFG = [
+  {id:'sl-grav',  sk:'gravity',     label:'Gravity Strength',   min:0, max:20, step:1, sfx:'', scale:0.01, def:4},
+  {id:'sl-inter', sk:'interaction', label:'Interaction Strength',min:0, max:20, step:1, sfx:'', scale:0.1, def:8},
+];
+
+/* ═══════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════ */
+const rnd    = (a,b) => a + Math.random()*(b-a);
+const rndInt = (a,b) => Math.floor(rnd(a,b+1));
+const clamp  = (v,a,b) => Math.max(a,Math.min(b,v));
+const pick   = arr => arr[rndInt(0,arr.length-1)];
+const $      = id => document.getElementById(id);
+const toast  = (m,d=2400) => { const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),d); };
+
+/* ═══════════════════════════════════════════
+   SVG SHAPE BUILDERS
+═══════════════════════════════════════════ */
+function makeSVG(w, h) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('width', w);
+  svg.setAttribute('height', h);
+  svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  svg.classList.add('art-shape');
+  svg.style.overflow = 'visible';
+  return svg;
+}
+
+function buildShape(type, size, color, opacity) {
+  const svg = makeSVG(size, size);
+  svg.style.opacity = opacity;
+  const glow = size * 0.25;
+
+  const fid = 'gf' + Math.random().toString(36).slice(2,7);
+  svg.innerHTML = `
+    <defs>
+      <filter id="${fid}" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="${glow}" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>`;
+
+  let shape;
+  if (type === 'circle') {
+    shape = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    const r = size / 2;
+    shape.setAttribute('cx', r); shape.setAttribute('cy', r); shape.setAttribute('r', r);
+  } else if (type === 'square') {
+    shape = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    shape.setAttribute('x',0); shape.setAttribute('y',0);
+    shape.setAttribute('width',size); shape.setAttribute('height',size);
+    shape.setAttribute('rx',5);
+  } else if (type === 'triangle') {
+    shape = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    shape.setAttribute('points',`${size/2},0 ${size},${size} 0,${size}`);
+  } else { /* star */
+    shape = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    const pts = [];
+    for(let i=0;i<10;i++){
+      const r = i%2===0 ? size/2 : size/4;
+      const a = (i*Math.PI/5) - Math.PI/2;
+      pts.push(`${size/2+Math.cos(a)*r},${size/2+Math.sin(a)*r}`);
+    }
+    shape.setAttribute('points', pts.join(' '));
+  }
+  shape.setAttribute('fill', color);
+  shape.setAttribute('filter', `url(#${fid})`);
+  svg.appendChild(shape);
+  return svg;
+}
+
+/* ═══════════════════════════════════════════
+   POSITION CALCULATORS
+═══════════════════════════════════════════ */
+function getPos(i, cnt, W, H, sz) {
+  if(S.pattern==='grid'){
+    const cols=Math.ceil(Math.sqrt(cnt)),cw=W/cols,rh=H/Math.ceil(cnt/cols);
+    return{x:(i%cols)*cw+(cw-sz)/2+rnd(-cw*.1,cw*.1),y:Math.floor(i/cols)*rh+(rh-sz)/2+rnd(-rh*.1,rh*.1)};
+  }
+  if(S.pattern==='spiral'){
+    const cx=W/2,cy=H/2,t=(i/cnt)*Math.PI*6,r=t*(Math.min(W,H)*.07);
+    return{x:clamp(cx+Math.cos(t)*r-sz/2,0,W-sz),y:clamp(cy+Math.sin(t)*r-sz/2,0,H-sz)};
+  }
+  if(S.pattern==='radial'){
+    const cx=W/2,cy=H/2,a=(i/cnt)*Math.PI*2,r=50+Math.floor(i/8)*55;
+    return{x:clamp(cx+Math.cos(a)*r-sz/2,0,W-sz),y:clamp(cy+Math.sin(a)*r-sz/2,0,H-sz)};
+  }
+  return{x:rnd(0,W-sz),y:rnd(0,H-sz)};
+}
+
+/* ═══════════════════════════════════════════
+   ██████████████████████████████████████████
+   PHYSICS ENGINE
+   ██████████████████████████████████████████
+═══════════════════════════════════════════ */
+
+/* Per-shape physics data store */
+const shapePhysics = new Map();   // el → {x,y,vx,vy,mass,sz,isDragging,angle,va}
+
+let physicsRAF = null;            // requestAnimationFrame handle
+let physicsRunning = false;
+
+/**
+ * initPhysics() — attach physics state to every .art-shape on the artboard.
+ * Called after generate() when in physics mode.
+ */
+function initPhysics() {
+  const ab = $('artboard');
+  const W = ab.offsetWidth, H = ab.offsetHeight;
+  shapePhysics.clear();
+
+  ab.querySelectorAll('.art-shape').forEach(el => {
+    const sz  = parseFloat(el.getAttribute('width')) || 40;
+    const x   = parseFloat(el.style.left) || 0;
+    const y   = parseFloat(el.style.top)  || 0;
+    const mass = 0.8 + Math.random() * 0.4;   // 0.8 – 1.2
+
+    // Give each shape a small random initial velocity
+    const vx = rnd(-0.6, 0.6);
+    const vy = rnd(-1.0, 0.2);    // slight upward bias
+
+    // Angular velocity for gentle rotation
+    const va = rnd(-0.5, 0.5);
+    const angle = parseFloat(el.dataset.rot) || 0;
+
+    shapePhysics.set(el, { x, y, vx, vy, mass, sz, isDragging: false, angle, va });
+  });
+}
+
+/**
+ * applyForces(p, W, H) — mutate velocity for a single shape's physics object.
+ * p = physics data object
+ */
+function applyForces(p, W, H) {
+  const grav    = S.gravity;          // anti-gravity upward strength
+  const DAMPING = 0.992;              // global velocity damping
+
+  // Anti-gravity: push upward (negative vy direction)
+  p.vy -= grav * (1 / p.mass);
+
+  // Random micro-drift for organic feel
+  p.vx += rnd(-0.08, 0.08);
+  p.vy += rnd(-0.05, 0.05);
+
+  // Damping
+  p.vx *= DAMPING;
+  p.vy *= DAMPING;
+
+  // Angular damping
+  p.va *= 0.98;
+  // Small angular noise
+  p.va += rnd(-0.02, 0.02);
+  p.va = clamp(p.va, -2, 2);
+}
+
+/**
+ * handleBoundary(p, W, H) — bounce/repel from artboard edges.
+ */
+function handleBoundary(p, W, H) {
+  const RESTITUTION = 0.55;   // bounciness
+  const MARGIN      = 4;      // px from edge before soft repel
+
+  // Left / right
+  if (p.x < MARGIN) {
+    p.x  = MARGIN;
+    p.vx = Math.abs(p.vx) * RESTITUTION;
+  } else if (p.x + p.sz > W - MARGIN) {
+    p.x  = W - MARGIN - p.sz;
+    p.vx = -Math.abs(p.vx) * RESTITUTION;
+  }
+
+  // Top / bottom
+  if (p.y < MARGIN) {
+    p.y  = MARGIN;
+    p.vy = Math.abs(p.vy) * RESTITUTION;
+    // When at top, apply gentle downward push so shapes don't stick to ceiling
+    p.vy += 0.3;
+  } else if (p.y + p.sz > H - MARGIN) {
+    p.y  = H - MARGIN - p.sz;
+    p.vy = -Math.abs(p.vy) * RESTITUTION;
+  }
+}
+
+/**
+ * handleInteractions(physicsArr) — repulsion/attraction between shape pairs.
+ * Uses spatial bucketing for O(n) performance on large counts.
+ */
+function handleInteractions(physicsArr) {
+  const strength = S.interaction;
+  const n = physicsArr.length;
+
+  // O(n²) for ≤100 shapes is fine; skip pairs beyond threshold distance
+  for (let i = 0; i < n; i++) {
+    const a = physicsArr[i];
+    if (a.isDragging) continue;
+
+    for (let j = i + 1; j < n; j++) {
+      const b = physicsArr[j];
+      if (b.isDragging) continue;
+
+      const dx = b.x + b.sz/2 - (a.x + a.sz/2);
+      const dy = b.y + b.sz/2 - (a.y + a.sz/2);
+      const distSq = dx*dx + dy*dy;
+
+      // Combined radii (treat as circles for interaction)
+      const minDist = (a.sz + b.sz) * 0.55;
+      const minDistSq = minDist * minDist;
+
+      // Long-range threshold for mild attraction
+      const attractDist = minDist * 2.8;
+      const attractDistSq = attractDist * attractDist;
+
+      if (distSq < 1) continue; // avoid NaN
+
+      // ── Repulsion (close range) ──
+      if (distSq < minDistSq) {
+        const dist   = Math.sqrt(distSq);
+        const force  = (strength * 0.12) * (minDist - dist) / (dist * Math.max(a.mass, 0.1));
+        const nx = dx / dist, ny = dy / dist;
+
+        a.vx -= nx * force / a.mass;
+        a.vy -= ny * force / a.mass;
+        b.vx += nx * force / b.mass;
+        b.vy += ny * force / b.mass;
+      }
+      // ── Mild attraction (medium range) ──
+      else if (distSq < attractDistSq) {
+        const dist  = Math.sqrt(distSq);
+        const force = (strength * 0.004) / (dist * Math.max(a.mass, 0.1));
+        const nx = dx / dist, ny = dy / dist;
+
+        a.vx += nx * force / a.mass;
+        a.vy += ny * force / a.mass;
+        b.vx -= nx * force / b.mass;
+        b.vy -= ny * force / b.mass;
+      }
+    }
+  }
+}
+
+/**
+ * renderPositions() — flush physics x,y to DOM style.left / style.top.
+ */
+function renderPositions() {
+  shapePhysics.forEach((p, el) => {
+    if (p.isDragging) return;
+    el.style.left      = p.x.toFixed(2) + 'px';
+    el.style.top       = p.y.toFixed(2) + 'px';
+    el.style.transform = `rotate(${p.angle.toFixed(2)}deg)`;
+  });
+}
+
+/**
+ * updatePhysics() — one simulation tick. Called every rAF.
+ */
+function updatePhysics() {
+  if (!physicsRunning) return;
+  if (S.physicsFrozen) {
+    physicsRAF = requestAnimationFrame(updatePhysics);
+    return;
+  }
+
+  const ab = $('artboard');
+  const W  = ab.offsetWidth, H = ab.offsetHeight;
+
+  // Build array for interaction pass (skip stickers)
+  const physicsArr = [];
+  shapePhysics.forEach((p, el) => {
+    if (!el.isConnected) {                 // shape was removed
+      shapePhysics.delete(el);
+      return;
+    }
+    physicsArr.push(p);
+  });
+
+  // 1. Inter-shape interactions
+  handleInteractions(physicsArr);
+
+  // 2. Per-shape forces + integration + boundary
+  physicsArr.forEach(p => {
+    if (p.isDragging) return;
+    applyForces(p, W, H);
+
+    // Euler integration
+    p.x += p.vx;
+    p.y += p.vy;
+    p.angle += p.va;
+
+    handleBoundary(p, W, H);
+  });
+
+  // 3. Write to DOM
+  renderPositions();
+
+  physicsRAF = requestAnimationFrame(updatePhysics);
+}
+
+/** Start the physics loop */
+function startPhysics() {
+  if (physicsRunning) return;
+  physicsRunning = true;
+  initPhysics();
+  physicsRAF = requestAnimationFrame(updatePhysics);
+  $('artboard').classList.add('physics-mode');
+  updatePhysicsBadge();
+}
+
+/** Stop the physics loop */
+function stopPhysics() {
+  physicsRunning = false;
+  if (physicsRAF) { cancelAnimationFrame(physicsRAF); physicsRAF = null; }
+  shapePhysics.clear();
+  $('artboard').classList.remove('physics-mode');
+  updatePhysicsBadge();
+}
+
+/** Update the status badge in header */
+function updatePhysicsBadge() {
+  const badge = $('physBadge');
+  const txt   = $('physBadgeText');
+  if (S.animMode === 'physics') {
+    badge.classList.add('show');
+    if (S.physicsFrozen) {
+      badge.classList.add('frozen');
+      txt.textContent = 'Physics Frozen';
+    } else {
+      badge.classList.remove('frozen');
+      txt.textContent = 'Physics Active';
+    }
+  } else {
+    badge.classList.remove('show');
+  }
+}
+
+/* ═══════════════════════════════════════════
+   GENERATE
+═══════════════════════════════════════════ */
+function generate() {
+  const ab = $('artboard');
+  ab.querySelectorAll('.art-shape').forEach(el => el.remove());
+  const W=ab.offsetWidth, H=ab.offsetHeight, op=S.opacity/100;
+  for(let i=0;i<S.count;i++){
+    const vari = S.variance/100;
+    const sz   = clamp(S.size*(1-vari*.5+Math.random()*vari),6,180);
+    const el   = buildShape(S.shape, sz, pick(S.colors), op);
+    const pos  = getPos(i,S.count,W,H,sz);
+    const rot  = rnd(-S.rotation,S.rotation);
+    el.style.left = pos.x+'px';
+    el.style.top  = pos.y+'px';
+    el.style.transform = `rotate(${rot}deg)`;
+    el.dataset.rot = rot.toFixed(1);
+    el.style.setProperty('--d', rnd(1.5,5)+'s');
+    // Only apply CSS animation classes in CSS mode
+    if(S.animMode === 'css' && S.animate) el.classList.add('anim-'+S.animPreset);
+    ab.appendChild(el);
+    makeDraggable(el, false);
+  }
+  // Re-init physics if running
+  if (S.animMode === 'physics') {
+    if (physicsRunning) {
+      shapePhysics.clear();
+      initPhysics();
+    } else {
+      startPhysics();
+    }
+  }
+}
+
+function applyAnimPreset() {
+  $('artboard').querySelectorAll('.art-shape').forEach(el=>{
+    ANIM_PRESETS.forEach(a=>el.classList.remove('anim-'+a.k));
+    if(S.animate && S.animMode === 'css') el.classList.add('anim-'+S.animPreset);
+  });
+}
+
+/* ═══════════════════════════════════════════
+   ANIMATION MODE SWITCH
+═══════════════════════════════════════════ */
+function setAnimMode(mode) {
+  S.animMode = mode;
+
+  // Update pill buttons
+  $('modeCSSBtn').classList.toggle('active', mode === 'css');
+  $('modePhysBtn').classList.toggle('active', mode === 'physics');
+
+  // Show/hide sections
+  $('animSec').style.display    = mode === 'css'     ? '' : 'none';
+  $('animToggleWrap').style.display = mode === 'css' ? '' : 'none';
+  $('physicsSec').style.display = mode === 'physics' ? '' : 'none';
+
+  if (mode === 'physics') {
+    // Remove all CSS animation classes
+    $('artboard').querySelectorAll('.art-shape').forEach(el => {
+      ANIM_PRESETS.forEach(a => el.classList.remove('anim-'+a.k));
+    });
+    startPhysics();
+    toast('⚛ Physics mode activated!');
+  } else {
+    stopPhysics();
+    // Restore CSS animations if toggle was on
+    applyAnimPreset();
+    // Reset transforms controlled by physics back to original rotation
+    $('artboard').querySelectorAll('.art-shape').forEach(el => {
+      const rot = el.dataset.rot || '0';
+      el.style.transform = `rotate(${rot}deg)`;
+    });
+    toast('🎨 CSS animation mode restored');
+  }
+
+  updatePhysicsBadge();
+}
+
+/* ═══════════════════════════════════════════
+   UNIVERSAL DRAG ENGINE
+   Physics-aware: pauses shape physics while dragging.
+═══════════════════════════════════════════ */
+const SNAP_T = 14;
+
+function makeDraggable(el, isSticker) {
+  let dragging=false, sx,sy,ox,oy, abRect, elW,elH, savedAnim=null;
+
+  el.addEventListener('mousedown', e=>{
+    if(e.target.classList.contains('st-rm')) return;
+    e.preventDefault(); e.stopPropagation();
+    dragging=true;
+    el.classList.add('dragging');
+    abRect = $('artboard').getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    elW=er.width||40; elH=er.height||40;
+    sx=e.clientX; sy=e.clientY;
+    ox=parseFloat(el.style.left)||0; oy=parseFloat(el.style.top)||0;
+
+    if(!isSticker){
+      // Pause CSS animation while dragging
+      savedAnim = ANIM_PRESETS.find(a=>el.classList.contains('anim-'+a.k));
+      if(savedAnim) el.classList.remove('anim-'+savedAnim.k);
+      // Pause physics for this shape
+      const p = shapePhysics.get(el);
+      if(p) { p.isDragging = true; p.vx=0; p.vy=0; }
+    }
+  });
+
+  document.addEventListener('mousemove', e=>{
+    if(!dragging) return;
+    const W=abRect.width, H=abRect.height;
+    let x=clamp(ox+e.clientX-sx, 0, W-elW);
+    let y=clamp(oy+e.clientY-sy, 0, H-elH);
+
+    /* Edge + centre snap */
+    const xSnaps=[0,(W-elW)/2,W-elW];
+    for(const sxn of xSnaps){ if(Math.abs(x-sxn)<SNAP_T){x=sxn;break;} }
+    const ySnaps=[0,(H-elH)/2,H-elH];
+    for(const syn of ySnaps){ if(Math.abs(y-syn)<SNAP_T){y=syn;break;} }
+
+    el.style.left=x+'px'; el.style.top=y+'px';
+    updateGuides(x,y,elW,elH,W,H);
+
+    // Keep physics data in sync while dragging
+    const p = shapePhysics.get(el);
+    if(p) { p.x=x; p.y=y; }
+  });
+
+  document.addEventListener('mouseup', ()=>{
+    if(!dragging) return;
+    dragging=false;
+    el.classList.remove('dragging');
+    hideGuides();
+    // Resume CSS anim
+    if(savedAnim && S.animate && S.animMode==='css') el.classList.add('anim-'+savedAnim.k);
+    // Resume physics: give a small velocity from drag release
+    if(!isSticker) {
+      const p = shapePhysics.get(el);
+      if(p) {
+        p.isDragging = false;
+        p.vx = rnd(-0.5, 0.5);
+        p.vy = rnd(-1.0, 0.0);
+      }
+    }
+    savedAnim=null;
+  });
+}
+
+/* Snap guide helpers */
+function updateGuides(x,y,elW,elH,W,H){
+  const xSnaps=[0,(W-elW)/2,W-elW];
+  const ySnaps=[0,(H-elH)/2,H-elH];
+  const xIds=['sg-l','sg-c','sg-r'], yIds=['sg-t','sg-m','sg-b'];
+  xSnaps.forEach((sxn,i)=>{ const g=$(xIds[i]); if(!g)return; const v=Math.abs(x-sxn)<SNAP_T; g.classList.toggle('on',v); if(v) g.style.left=(xIds[i]==='sg-r'?W-1:sxn+elW/2)+'px'; });
+  ySnaps.forEach((syn,i)=>{ const g=$(yIds[i]); if(!g)return; const v=Math.abs(y-syn)<SNAP_T; g.classList.toggle('on',v); if(v) g.style.top=(yIds[i]==='sg-b'?H-1:syn+elH/2)+'px'; });
+}
+function hideGuides(){
+  ['sg-l','sg-c','sg-r','sg-t','sg-m','sg-b'].forEach(id=>{ const el=$(id); if(el) el.classList.remove('on'); });
+}
+
+/* ═══════════════════════════════════════════
+   STICKERS
+═══════════════════════════════════════════ */
+function addSticker(emoji) {
+  const ab=$('artboard');
+  const wrap=document.createElement('div');
+  wrap.className='sticker';
+  wrap.style.left=(ab.offsetWidth/2-18)+'px';
+  wrap.style.top =(ab.offsetHeight/2-18)+'px';
+  const span=document.createElement('span'); span.textContent=emoji;
+  const rm=document.createElement('i'); rm.className='st-rm'; rm.textContent='✕';
+  rm.addEventListener('click',e=>{e.stopPropagation();wrap.remove();});
+  wrap.appendChild(span); wrap.appendChild(rm);
+  ab.appendChild(wrap);
+  makeDraggable(wrap,true);
+}
+
+function buildStickerPanel() {
+  STICKERS.forEach(e=>{
+    const b=document.createElement('button');
+    b.className='spick'; b.textContent=e;
+    b.addEventListener('click',()=>addSticker(e));
+    $('spGrid').appendChild(b);
+  });
+  $('spSearch').addEventListener('input',e=>{
+    const q=e.target.value;
+    document.querySelectorAll('.spick').forEach(b=>b.style.display=b.textContent.includes(q)||!q?'':'none');
+  });
+}
+
+/* Draggable sticker panel */
+function initPanel(){
+  const panel=$('stickerPanel'), hdr=$('spHdr');
+  let drag=false,sx=0,sy=0,ox=0,oy=0;
+  hdr.addEventListener('pointerdown',e=>{
+    if(e.target.id==='spClose') return;
+    drag=true; hdr.setPointerCapture(e.pointerId);
+    const r=panel.getBoundingClientRect();
+    ox=r.left; oy=r.top; sx=e.clientX; sy=e.clientY;
+    panel.style.bottom=''; panel.style.right='';
+    panel.style.left=ox+'px'; panel.style.top=oy+'px';
+  });
+  hdr.addEventListener('pointermove',e=>{ if(!drag) return;
+    panel.style.left=clamp(ox+e.clientX-sx,0,innerWidth-panel.offsetWidth)+'px';
+    panel.style.top =clamp(oy+e.clientY-sy,0,innerHeight-panel.offsetHeight)+'px';
+  });
+  hdr.addEventListener('pointerup',()=>drag=false);
+}
+
+
+
+/* ═══════════════════════════════════════════
+   RANDOMIZE
+═══════════════════════════════════════════ */
+function randomizeAll() {
+  SLIDER_CFG.forEach(cfg=>{
+    const v=rndInt(cfg.min,cfg.max); S[cfg.sk]=v;
+    const sl=$(cfg.id); if(sl) sl.value=v;
+    const vd=$(cfg.id+'-v'); if(vd) vd.textContent=v+cfg.sfx;
+  });
+  S.shape=pick(['circle','square','triangle','star']);
+  document.querySelectorAll('[data-shape]').forEach(b=>b.classList.toggle('active',b.dataset.shape===S.shape));
+  S.pattern=pick(PATTERNS.map(p=>p.k));
+  document.querySelectorAll('[data-pat]').forEach(b=>b.classList.toggle('active',b.dataset.pat===S.pattern));
+  S.animPreset=pick(ANIM_PRESETS.map(a=>a.k));
+  document.querySelectorAll('.achip').forEach((ch,i)=>ch.classList.toggle('active',ANIM_PRESETS[i]?.k===S.animPreset));
+  S.bg=pick(BG_LIST); $('artboard').style.background=S.bg;
+  document.querySelectorAll('.bsw').forEach(sw=>{sw.classList.toggle('active',sw.dataset.bg===S.bg);sw.style.borderColor=sw.dataset.bg===S.bg?'#fff':'transparent';});
+  S.colors=[...Object.values(PALETTES)[rndInt(0,Object.keys(PALETTES).length-1)]];
+  buildCustomColors(); renderPalPreview();
+  generate(); toast('🎲 Randomized!');
+}
+
+/* ═══════════════════════════════════════════
+   BUILD SIDEBAR UI
+═══════════════════════════════════════════ */
+function buildSliders() {
+  SLIDER_CFG.forEach(cfg=>{
+    const v=cfg.id+'-v';
+    $('sliders').insertAdjacentHTML('beforeend',`
+      <div class="mb-3">
+        <div class="srow"><span class="slabel">${cfg.label}</span><span class="sval" id="${v}">${S[cfg.sk]}${cfg.sfx}</span></div>
+        <input type="range" id="${cfg.id}" min="${cfg.min}" max="${cfg.max}" step="${cfg.step}" value="${S[cfg.sk]}"/>
+      </div>`);
+    $(cfg.id).addEventListener('input',e=>{S[cfg.sk]=parseInt(e.target.value);$(v).textContent=S[cfg.sk]+cfg.sfx;});
+  });
+}
+
+function buildPhysicsSliders() {
+  // Display values as integers 0-20 but scale internally
+  const gravDisplay  = Math.round(S.gravity   / 0.01);   // 4 default
+  const interDisplay = Math.round(S.interaction/ 0.1);   // 8 default
+
+  $('physicsSliders').insertAdjacentHTML('beforeend',`
+    <div class="mb-3">
+      <div class="srow"><span class="slabel">Gravity Strength</span><span class="sval" id="sl-grav-v">${gravDisplay}</span></div>
+      <input type="range" id="sl-grav" min="0" max="20" step="1" value="${gravDisplay}"/>
+    </div>
+    <div class="mb-3">
+      <div class="srow"><span class="slabel">Interaction Strength</span><span class="sval" id="sl-inter-v">${interDisplay}</span></div>
+      <input type="range" id="sl-inter" min="0" max="20" step="1" value="${interDisplay}"/>
+    </div>
+  `);
+
+  $('sl-grav').addEventListener('input', e => {
+    const v = parseInt(e.target.value);
+    S.gravity = v * 0.01;
+    $('sl-grav-v').textContent = v;
+  });
+  $('sl-inter').addEventListener('input', e => {
+    const v = parseInt(e.target.value);
+    S.interaction = v * 0.1;
+    $('sl-inter-v').textContent = v;
+  });
+}
+
+function buildPatterns() {
+  PATTERNS.forEach(p=>{
+    const b=document.createElement('button');
+    b.className='sbtn'+(p.k==='random'?' active':'');
+    b.dataset.pat=p.k;
+    b.style.cssText='flex-direction:row;gap:3px;padding:6px 2px;font-size:10px';
+    b.textContent=p.l;
+    b.addEventListener('click',()=>{document.querySelectorAll('[data-pat]').forEach(x=>x.classList.remove('active'));b.classList.add('active');S.pattern=p.k;});
+    $('patBtns').appendChild(b);
+  });
+}
+
+function buildAnimPresets() {
+  ANIM_PRESETS.forEach(a=>{
+    const ch=document.createElement('button');
+    ch.className='achip'+(a.k===S.animPreset?' active':'');
+    ch.textContent=a.l;
+    ch.addEventListener('click',()=>{document.querySelectorAll('.achip').forEach(x=>x.classList.remove('active'));ch.classList.add('active');S.animPreset=a.k;if(S.animate)applyAnimPreset();});
+    $('animPresets').appendChild(ch);
+  });
+}
+
+function buildBgSwatches() {
+  BG_LIST.forEach(c=>{
+    const sw=document.createElement('div');
+    sw.className='bsw'+(c===S.bg?' active':'');
+    sw.style.background=c;
+    sw.dataset.bg=c;
+    sw.style.borderColor=c===S.bg?'#fff':'transparent';
+    sw.addEventListener('click',()=>{
+      document.querySelectorAll('.bsw').forEach(x=>{x.classList.remove('active');x.style.borderColor='transparent';});
+      sw.classList.add('active'); sw.style.borderColor='#fff';
+      S.bg=c; $('artboard').style.background=c;
+    });
+    $('bgSwatches').appendChild(sw);
+  });
+}
+
+function buildPresetPals() {
+  Object.entries(PALETTES).forEach(([name,cols])=>{
+    const btn=document.createElement('button');
+    btn.style.cssText=`border-radius:7px;height:26px;cursor:pointer;background:linear-gradient(90deg,${cols.join(',')});border:none;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);transition:transform .2s`;
+    btn.textContent=name;
+    btn.addEventListener('mouseenter',()=>btn.style.transform='scale(1.04)');
+    btn.addEventListener('mouseleave',()=>btn.style.transform='');
+    btn.addEventListener('click',()=>{S.colors=[...cols];buildCustomColors();renderPalPreview();toast(`🎨 ${name}`);});
+    $('presetPals').appendChild(btn);
+  });
+}
+
+function buildCustomColors() {
+  const c=$('customColors'); c.innerHTML='';
+  S.colors.forEach((col,i)=>{
+    const inp=document.createElement('input');
+    inp.type='color'; inp.value=col; inp.className='cc';
+    inp.addEventListener('input',()=>{S.colors[i]=inp.value;renderPalPreview();});
+    c.appendChild(inp);
+  });
+}
+
+function renderPalPreview() {
+  $('palPreview').innerHTML=S.colors.map(c=>`<div class="pchip" style="background:${c}" title="${c}"></div>`).join('');
+}
+
+/* ═══════════════════════════════════════════
+   WIRE EVENTS & INIT
+═══════════════════════════════════════════ */
+function wire() {
+  /* Shape buttons */
+  document.querySelectorAll('[data-shape]').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('[data-shape]').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); S.shape=b.dataset.shape;
+  }));
+
+  /* Animate toggle (CSS mode) */
+  $('animToggle').addEventListener('change',e=>{S.animate=e.target.checked;applyAnimPreset();});
+
+  /* Animation Mode pill */
+  $('modeCSSBtn').addEventListener('click',()=>{ if(S.animMode!=='css') setAnimMode('css'); });
+  $('modePhysBtn').addEventListener('click',()=>{ if(S.animMode!=='physics') setAnimMode('physics'); });
+
+  /* Freeze / Resume physics */
+  $('freezeBtn').addEventListener('click',()=>{
+    S.physicsFrozen = !S.physicsFrozen;
+    const btn = $('freezeBtn');
+    if(S.physicsFrozen){
+      btn.textContent = '▶️ Resume Physics';
+      btn.classList.add('frozen');
+    } else {
+      btn.textContent = '❄️ Freeze Physics';
+      btn.classList.remove('frozen');
+    }
+    updatePhysicsBadge();
+    toast(S.physicsFrozen ? '❄️ Physics frozen' : '▶️ Physics resumed');
+  });
+
+  /* Action buttons */
+  $('genBtn').addEventListener('click',()=>{generate();toast('✨ Art generated!');});
+  $('rndBtn').addEventListener('click',randomizeAll);
+  $('clrBtn').addEventListener('click',()=>{
+    $('artboard').querySelectorAll('.art-shape,.sticker').forEach(el=>el.remove());
+    shapePhysics.clear();
+    toast('🗑 Canvas cleared');
+  });
+
+
+  /* Keyboard: Space = generate */
+  document.addEventListener('keydown',e=>{
+    if(e.code==='Space'&&!['INPUT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();generate();}
+    // F = freeze toggle shortcut
+    if(e.code==='KeyF'&&S.animMode==='physics'&&!['INPUT','TEXTAREA'].includes(e.target.tagName)){
+      $('freezeBtn').click();
+    }
+  });
+
+  /* Sticker panel toggle + close */
+  $('stickerToggleBtn').addEventListener('click',()=>{
+    const p=$('stickerPanel'), open=p.style.display!=='none'&&p.style.display!=='';
+    p.style.display=open?'none':'block';
+    if(!open&&!p.style.left){ p.style.bottom='80px';p.style.right='20px'; }
+  });
+  $('spClose').addEventListener('click',()=>$('stickerPanel').style.display='none');
+}
+
+function init() {
+  buildSliders();
+  buildPhysicsSliders();
+  buildPatterns();
+  buildAnimPresets();
+  buildBgSwatches();
+  buildPresetPals();
+  buildCustomColors();
+  renderPalPreview();
+  buildStickerPanel();
+  initPanel();
+  wire();
+  generate();
+}
+
+init();
+
+}); // end DOMContentLoaded
+</script>
+</body>
+</html>
