@@ -10,16 +10,14 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Health check route
+app.get('/api/health', (req, res) => {
+    res.json({ status: 'ok' });
+});
+
 // API routes
 app.use('/api/problems', problemRoutes);
 app.use('/api/stats', statsRoutes);
-
-// Serve static frontend files
-app.use(express.static(path.join(__dirname, '../frontend')));
-
-app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, '../frontend/index.html'));
-});
 
 // Error handling middleware
 app.use((err, req, res, next) => {
